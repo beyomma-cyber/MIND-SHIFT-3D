@@ -56,16 +56,21 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 const host=document.querySelector('#game');
-const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8acdf5); scene.fog=new THREE.Fog(0x9bd8f6,24,65);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8acdf5); scene.fog=new THREE.Fog(0x9bd8f6,38,100);
 const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,150);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;host.appendChild(renderer.domElement);
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;host.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xd9f5ff,0x53634d,2.0));
 const sun=new THREE.DirectionalLight(0xffedce,3.0);sun.position.set(-9,18,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;scene.add(sun);
 const mat=(c,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
 const stone=mat(0x8e8979),stone2=mat(0xaaa18d),moss=mat(0x47764b),dark=mat(0x354553),blue=new THREE.MeshStandardMaterial({color:0x16bfff,emissive:0x008bdc,emissiveIntensity:2.2,roughness:.25}),gold=new THREE.MeshStandardMaterial({color:0xffc928,emissive:0x9a5700,emissiveIntensity:.65,metalness:.65,roughness:.25});
-const metal=new THREE.MeshStandardMaterial({color:0xd9efff,metalness:1,roughness:.075});
+const envCanvas=document.createElement('canvas');envCanvas.width=1024;envCanvas.height=512;
+const eg=envCanvas.getContext('2d');
+const sky=eg.createLinearGradient(0,0,0,512);sky.addColorStop(0,'#b8eaff');sky.addColorStop(.42,'#f7fcff');sky.addColorStop(.58,'#7f9db4');sky.addColorStop(1,'#172c42');eg.fillStyle=sky;eg.fillRect(0,0,1024,512);
+for(let i=0;i<22;i++){eg.fillStyle=i%2?'rgba(255,255,255,.85)':'rgba(26,68,103,.55)';eg.fillRect(i*49,70+(i%5)*49,24+(i%4)*13,220)}
+const envTex=new THREE.CanvasTexture(envCanvas);envTex.mapping=THREE.EquirectangularReflectionMapping;envTex.colorSpace=THREE.SRGBColorSpace;scene.environment=envTex;
+const metal=new THREE.MeshPhysicalMaterial({color:0xe5f5ff,metalness:1,roughness:.055,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:2.0});
 function makeStoneTexture(){
  const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');
  g.fillStyle='#aaa18d';g.fillRect(0,0,512,512);
@@ -79,12 +84,14 @@ const world=new THREE.Group();scene.add(world);
 function box(x,y,z,sx,sy,sz,material,parent=world){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function sphere(x,y,z,r,material,parent=world){const o=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),material);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
 function cylinder(x,y,z,rt,rb,h,material,parent=world){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,8),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-// Floating island base: tapered natural rock mass instead of a flat rectangular slab
-const islandRock=new THREE.Mesh(new THREE.CylinderGeometry(2.35,5.25,3.4,9,3,false),mat(0x5b6257));
-islandRock.position.set(0,-2.45,-3);islandRock.rotation.y=.18;islandRock.castShadow=true;islandRock.receiveShadow=true;world.add(islandRock);
-const islandTop=new THREE.Mesh(new THREE.CylinderGeometry(5.05,4.6,.42,9),mat(0x526c43));
-islandTop.position.set(0,-.82,-3);islandTop.castShadow=true;islandTop.receiveShadow=true;world.add(islandTop);
-for(let i=0;i<34;i++){const a=Math.random()*Math.PI*2,r=3.6+Math.random()*1.35;const chunk=new THREE.Mesh(new THREE.DodecahedronGeometry(.45+Math.random()*.8,0),mat(i%2?0x686b60:0x77776a));chunk.position.set(Math.cos(a)*r,-2.4-Math.random()*1.4,-3+Math.sin(a)*r*1.7);chunk.rotation.set(Math.random(),Math.random(),Math.random());chunk.castShadow=true;world.add(chunk)}
+// Elongated floating island shaped to support the complete playable route
+const islandRock=new THREE.Mesh(new THREE.IcosahedronGeometry(1,2),mat(0x62665d));
+islandRock.scale.set(3.75,2.45,8.7);islandRock.position.set(0,-2.15,-1.55);islandRock.rotation.y=.12;
+islandRock.castShadow=true;islandRock.receiveShadow=true;world.add(islandRock);
+const islandTop=new THREE.Mesh(new THREE.SphereGeometry(1,32,20),mat(0x526b43));
+islandTop.scale.set(3.95,.28,8.95);islandTop.position.set(0,-.88,-1.55);
+islandTop.castShadow=true;islandTop.receiveShadow=true;world.add(islandTop);
+for(let i=0;i<52;i++){const a=Math.random()*Math.PI*2;const z=-1.55+(Math.random()-.5)*15.5;const x=Math.cos(a)*(3.1+Math.random()*1.0);const chunk=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.65,1),mat(i%2?0x686b60:0x77776a));chunk.position.set(x,-2.0-Math.random()*1.7,z);chunk.rotation.set(Math.random(),Math.random(),Math.random());chunk.castShadow=true;world.add(chunk)}
 for(let i=0;i<28;i++){let x=(Math.random()-.5)*8,z=-12+Math.random()*18;let b=box(x,-1.9-Math.random()*1.2,z,.35+Math.random()*.7,.5+Math.random(),.35+Math.random()*.7,moss);b.rotation.y=Math.random()*3}
 for(let i=0;i<34;i++){let x=(Math.random()-.5)*7.5,z=-12+Math.random()*18;let b=box(x,-.78,z,.85,.25,.85,i%3?stone:stone2);b.rotation.y=(Math.random()-.5)*.08}
 const path=[[-1,6],[0,6],[1,6],[1,5],[1,4],[0,4],[-1,4],[-1,3],[-1,2],[0,2],[1,2],[2,2],[2,1],[2,0],[1,0],[0,0],[0,-1],[0,-2],[1,-2],[2,-2],[2,-3],[2,-4],[1,-4],[0,-4],[0,-5],[0,-6],[0,-7],[0,-8],[0,-9]];
@@ -107,11 +114,8 @@ for(let i=0;i<5;i++)box(-.8+i*.4,3.48,-9,.18,.12,.3,stone);
 const portal=new THREE.Mesh(new THREE.TorusGeometry(.9,.16,16,64),blue);portal.position.set(0,1.75,-9);portal.castShadow=true;world.add(portal);
 const portalCore=new THREE.Mesh(new THREE.CircleGeometry(.73,48),new THREE.MeshBasicMaterial({color:0x087bdc,transparent:true,opacity:.72,side:THREE.DoubleSide}));portalCore.position.set(0,1.75,-9.02);world.add(portalCore);
 for(let s of [-1,1]){cylinder(s*1.65,.75,-9,.18,.25,1.5,gold);sphere(s*1.65,1.55,-9,.2,gold)}
-// distant floating islands
-for(let i=0;i<11;i++){let x=(Math.random()-.5)*32,z=-16+Math.random()*30,y=2+Math.random()*7;let g=new THREE.Group();g.position.set(x,y,z);scene.add(g);let r=1+Math.random()*1.5;let p=new THREE.Mesh(new THREE.CylinderGeometry(r*.8,r*.35,1.1,7),mat(0x6c746c));p.castShadow=true;g.add(p);let top=new THREE.Mesh(new THREE.BoxGeometry(r*1.7,.25,r*1.7),moss);top.position.y=.58;g.add(top);if(i%3===0){let t=new THREE.Mesh(new THREE.CylinderGeometry(.08,.16,1.2,7),mat(0x6a4930));t.position.y=1.2;g.add(t);let crown=new THREE.Mesh(new THREE.SphereGeometry(.7,10,8),moss);crown.position.y=1.9;g.add(crown)}}
-// Distant thin cloud banks, kept behind the playable route
-const cloudMat=new THREE.MeshStandardMaterial({color:0xf4fbff,roughness:1,transparent:true,opacity:.42});
-for(let i=0;i<9;i++){const g=new THREE.Group();g.position.set((Math.random()-.5)*38,4+Math.random()*5,-22-Math.random()*18);for(let j=0;j<3;j++){const c=sphere((Math.random()-.5)*2,.0,(Math.random()-.5)*1.5,.9+Math.random()*.6,cloudMat,g);c.scale.set(1.6,.28,.8)}scene.add(g)}
+// Distant background atmosphere only; no foreground islands obstruct the puzzle path.
+// Clear sky backdrop keeps the entire level readable on mobile.
 // Arrow pads
 for(const [x,z] of [[0,5],[-1,2],[2,0],[0,-5]]){box(x,.205,z,.68,.035,.68,dark);let a=new THREE.Mesh(new THREE.ConeGeometry(.22,.45,3),blue);a.rotation.x=Math.PI/2;a.rotation.z=Math.PI/2;a.position.set(x,.34,z);world.add(a)}
 // crates
@@ -149,7 +153,7 @@ if(Math.hypot(player.position.x,player.position.z+9)<1.05){if(stars===3&&hasKey)
 for(const c of collectibles)if(c.mesh.visible){c.mesh.rotation.y+=dt*1.5;c.mesh.position.y=.8+Math.sin(performance.now()*.002+c.x)*.12}
 portal.rotation.z+=dt*.45;portalCore.material.opacity=.55+Math.sin(performance.now()*.003)*.15;
 spikeGroup.rotation.y+=dt*1.2;
-const mobile=innerWidth<700;const target=new THREE.Vector3(player.position.x+(mobile?8.5:7),player.position.y+(mobile?10.5:8),player.position.z+(mobile?14:11));camera.position.lerp(target,.045);camera.lookAt(player.position.x,player.position.y,player.position.z-2.0);
+const mobile=innerWidth<700;const target=new THREE.Vector3(player.position.x+(mobile?6.4:5.5),player.position.y+(mobile?8.2:7),player.position.z+(mobile?10.5:9));camera.position.lerp(target,.06);camera.lookAt(player.position.x,player.position.y,player.position.z-2.4);
 renderer.render(scene,camera)}
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
