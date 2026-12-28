@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MIND SHIFT 3D — Prototype jouable</title>
+<style>
+:root{--cyan:#21d8ff;--gold:#ffd34d;--glass:rgba(8,22,48,.78)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07172d;font-family:system-ui,Segoe UI,Arial;color:#fff}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;z-index:3;pointer-events:none;text-shadow:0 2px 5px #00152c}
+.top{top:12px;left:12px;right:12px;display:flex;gap:9px;align-items:center;justify-content:space-between}
+.pill{background:var(--glass);border:1px solid #73dfff77;border-radius:16px;padding:8px 13px;box-shadow:0 5px 18px #00152c88;font-weight:800;backdrop-filter:blur(8px)}
+.brand{position:fixed;top:72px;left:14px;font-weight:1000;font-size:clamp(23px,5vw,42px);line-height:.9;letter-spacing:-1px;color:#ffd34d;-webkit-text-stroke:1px #713c08;text-shadow:0 3px 0 #713c08,0 7px 14px #00152c}
+.brand small{display:block;color:#eafaff;font-size:.42em;letter-spacing:2px;margin-top:7px;-webkit-text-stroke:0}
+.task{position:fixed;top:180px;left:14px;max-width:190px;background:var(--glass);border:1px solid #66dfff88;border-radius:14px;padding:12px;font-size:13px;line-height:1.4}
+.right{position:fixed;right:12px;top:34%;display:grid;gap:10px;pointer-events:auto}
+.ctrl{border:1px solid #9ceaff99;background:linear-gradient(145deg,#1768a8,#092449);color:#fff;border-radius:16px;padding:11px 13px;font-weight:900;box-shadow:0 4px 0 #04152b,0 7px 15px #00152c88;min-width:90px}
+.ctrl:active,.pad button:active{transform:translateY(2px);filter:brightness(1.3)}
+.bottom{position:fixed;left:12px;right:12px;bottom:14px;display:flex;align-items:end;justify-content:space-between;pointer-events:none}
+.progress{background:var(--glass);border:1px solid #7edfff88;border-radius:14px;padding:9px 13px;font-weight:800}
+.pad{pointer-events:auto;display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:4px}
+.pad button{border:1px solid #8beaffaa;border-radius:13px;background:linear-gradient(145deg,#1975bb,#09264b);color:white;font-size:22px;font-weight:900;touch-action:none}
+.pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .rightkey{grid-column:3;grid-row:2}
+#overlay{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:linear-gradient(#04152b99,#04152bdd);padding:20px}
+.panel{max-width:440px;width:100%;padding:25px;border-radius:24px;text-align:center;background:linear-gradient(145deg,#153d65ee,#071a35f5);border:1px solid #77e4ff99;box-shadow:0 20px 70px #0009}
+.panel h1{margin:0 0 8px;color:#ffd34d;font-size:34px}.panel p{line-height:1.5;color:#d8f4ff}
+.primary{border:0;border-radius:15px;padding:14px 26px;background:linear-gradient(#8bff42,#20b90d);color:#083009;font-size:19px;font-weight:1000;box-shadow:0 5px 0 #137400}
+#toast{position:fixed;z-index:4;top:22%;left:50%;transform:translateX(-50%);background:#061b35dd;border:1px solid #4de4ff;border-radius:20px;padding:10px 18px;font-weight:900;opacity:0;transition:opacity .25s;pointer-events:none}
+@media(max-width:600px){.task{top:150px;max-width:155px;font-size:11px}.right{top:auto;bottom:105px}.ctrl{min-width:72px;padding:9px;font-size:12px}.pill{font-size:12px;padding:7px 9px}.brand{top:72px}.bottom{bottom:12px}.pad{grid-template-columns:repeat(3,43px);grid-template-rows:repeat(2,43px)}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div class="hud top">
+ <div class="pill">⭐ <span id="stars">0</span>/3</div>
+ <div class="pill">🪙 <span id="coins">0</span></div>
+ <div class="pill">❤️ <span id="lives">3</span></div>
+ <div class="pill">⏱ <span id="timer">00:00</span></div>
+</div>
+<div class="brand">MIND SHIFT <span style="color:#29dfff">3D</span><small>CHANGE LE MONDE · RÉSOUS L'ÉNIGME</small></div>
+<div class="task">🎯 <b>MISSION</b><br>Ramasse les 3 étoiles et la clé, puis entre dans le portail bleu.<br><br>⚠️ Évite le piège rouge et reste sur les dalles.</div>
+<div class="right">
+ <button class="ctrl" id="hint">💡 Indice</button>
+ <button class="ctrl" id="undo">↶ Annuler</button>
+ <button class="ctrl" id="restart">⟳ Rejouer</button>
+</div>
+<div class="bottom">
+ <div class="progress">NIVEAU 01<br><span id="status">Étoiles : 0/3 · Clé : non</span></div>
+ <div class="pad">
+  <button class="up" data-dir="up">▲</button><button class="left" data-dir="left">◀</button><button class="down" data-dir="down">▼</button><button class="rightkey" data-dir="right">▶</button>
+ </div>
+</div>
+<div id="toast"></div>
+<div id="overlay"><div class="panel"><h1>MIND SHIFT 3D</h1><p>Une aventure de réflexion en 3D.<br>Déplace-toi sur les ruines flottantes, récupère les étoiles et la clé, puis rejoins le portail.</p><p><b>Commandes :</b> flèches / WASD ou pavé tactile à l'écran.</p><button class="primary" id="start">JOUER</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const host=document.querySelector('#game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8acdf5); scene.fog=new THREE.Fog(0x9bd8f6,24,65);
+const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,150);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9f5ff,0x53634d,2.0));
+const sun=new THREE.DirectionalLight(0xffedce,3.0);sun.position.set(-9,18,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;scene.add(sun);
+const mat=(c,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
+const stone=mat(0x8e8979),stone2=mat(0xaaa18d),moss=mat(0x47764b),dark=mat(0x354553),blue=new THREE.MeshStandardMaterial({color:0x16bfff,emissive:0x008bdc,emissiveIntensity:2.2,roughness:.25}),gold=new THREE.MeshStandardMaterial({color:0xffc928,emissive:0x9a5700,emissiveIntensity:.65,metalness:.65,roughness:.25});
+const metal=new THREE.MeshStandardMaterial({color:0xc8e4f4,metalness:.92,roughness:.12});
+const world=new THREE.Group();scene.add(world);
+function box(x,y,z,sx,sy,sz,material,parent=world){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function sphere(x,y,z,r,material,parent=world){const o=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),material);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
+function cylinder(x,y,z,rt,rb,h,material,parent=world){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,8),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+// Floating island base
+box(0,-1.25,-3,8,.9,19,mat(0x514f49));
+for(let i=0;i<28;i++){let x=(Math.random()-.5)*8,z=-12+Math.random()*18;let b=box(x,-1.9-Math.random()*1.2,z,.35+Math.random()*.7,.5+Math.random(),.35+Math.random()*.7,moss);b.rotation.y=Math.random()*3}
+for(let i=0;i<34;i++){let x=(Math.random()-.5)*7.5,z=-12+Math.random()*18;let b=box(x,-.78,z,.85,.25,.85,i%3?stone:stone2);b.rotation.y=(Math.random()-.5)*.08}
+const path=[[-1,6],[0,6],[1,6],[1,5],[1,4],[0,4],[-1,4],[-1,3],[-1,2],[0,2],[1,2],[2,2],[2,1],[2,0],[1,0],[0,0],[0,-1],[0,-2],[1,-2],[2,-2],[2,-3],[2,-4],[1,-4],[0,-4],[0,-5],[0,-6],[0,-7],[0,-8],[0,-9]];
+const tileMap=new Map();
+for(const [x,z] of path){tileMap.set(`${x},${z}`,true);box(x,0,z,.96,.35,.96,stone2)}
+// Decorative ruins / portal arch
+for(let side of [-1,1]){box(side*1.35,1.25,-9,.35,2.5,.45,stone);box(side*1.35,2.65,-9,.55,.35,.6,stone2)}
+box(0,3.05,-9,3.0,.45,.55,stone2);
+const portal=new THREE.Mesh(new THREE.TorusGeometry(.85,.13,12,48),blue);portal.position.set(0,1.75,-9);portal.castShadow=true;world.add(portal);
+const portalCore=new THREE.Mesh(new THREE.CircleGeometry(.73,48),new THREE.MeshBasicMaterial({color:0x087bdc,transparent:true,opacity:.72,side:THREE.DoubleSide}));portalCore.position.set(0,1.75,-9.02);world.add(portalCore);
+for(let s of [-1,1]){cylinder(s*1.65,.75,-9,.18,.25,1.5,gold);sphere(s*1.65,1.55,-9,.2,gold)}
+// distant floating islands
+for(let i=0;i<11;i++){let x=(Math.random()-.5)*32,z=-16+Math.random()*30,y=2+Math.random()*7;let g=new THREE.Group();g.position.set(x,y,z);scene.add(g);let r=1+Math.random()*1.5;let p=new THREE.Mesh(new THREE.CylinderGeometry(r*.8,r*.35,1.1,7),mat(0x6c746c));p.castShadow=true;g.add(p);let top=new THREE.Mesh(new THREE.BoxGeometry(r*1.7,.25,r*1.7),moss);top.position.y=.58;g.add(top);if(i%3===0){let t=new THREE.Mesh(new THREE.CylinderGeometry(.08,.16,1.2,7),mat(0x6a4930));t.position.y=1.2;g.add(t);let crown=new THREE.Mesh(new THREE.SphereGeometry(.7,10,8),moss);crown.position.y=1.9;g.add(crown)}}
+// clouds
+const cloudMat=new THREE.MeshStandardMaterial({color:0xf2fbff,roughness:1});
+for(let i=0;i<25;i++){let g=new THREE.Group();g.position.set((Math.random()-.5)*42,-1+Math.random()*5,-20+Math.random()*35);for(let j=0;j<4;j++){let c=sphere((Math.random()-.5)*1.8,Math.random()*.45,(Math.random()-.5)*1.8,.7+Math.random()*.6,cloudMat,g);c.scale.y=.55}scene.add(g)}
+// Arrow pads
+for(const [x,z] of [[0,5],[-1,2],[2,0],[0,-5]]){box(x,.205,z,.68,.035,.68,dark);let a=new THREE.Mesh(new THREE.ConeGeometry(.22,.45,3),blue);a.rotation.x=Math.PI/2;a.rotation.z=Math.PI/2;a.position.set(x,.34,z);world.add(a)}
+// crates
+const crates=[];function crate(x,z){let g=new THREE.Group();g.position.set(x,.25,z);world.add(g);box(0,0,0,.72,.72,.72,mat(0x8a4e21),g);for(let yy of [-.27,.27]){box(0,yy,.37,.72,.08,.05,gold,g);box(0,yy,-.37,.72,.08,.05,gold,g)}for(let xx of [-.27,.27]){box(xx,0,.37,.07,.62,.05,gold,g);box(xx,0,-.37,.07,.62,.05,gold,g)}crates.push({g,x,z,solid:true})}crate(-2,4);crate(3,-2);
+// spikes hazard
+const spikeGroup=new THREE.Group();spikeGroup.position.set(1,.48,-4);world.add(spikeGroup);sphere(0,0,0,.38,mat(0xb32232));for(let i=0;i<9;i++){let a=i*Math.PI*2/9;let q=new THREE.Mesh(new THREE.ConeGeometry(.12,.35,6),metal);q.position.set(Math.cos(a)*.35,0,Math.sin(a)*.35);q.rotation.z=Math.PI/2;spikeGroup.add(q)}
+// collectibles
+const collectibles=[];function star(x,z){let m=new THREE.Mesh(new THREE.OctahedronGeometry(.34,0),gold);m.position.set(x,.8,z);m.castShadow=true;world.add(m);collectibles.push({mesh:m,type:'star',x,z})}
+star(1,5);star(-1,2);star(2,0);
+const key=new THREE.Mesh(new THREE.TorusKnotGeometry(.19,.055,64,8,2,3),gold);key.position.set(0,1,-7.4);world.add(key);collectibles.push({mesh:key,type:'key',x:0,z:-7.4});
+// player metallic orb
+const player=sphere(0,.58,6,.38,metal);const ring=new THREE.Mesh(new THREE.TorusGeometry(.43,.025,8,32),blue);ring.rotation.x=Math.PI/2;player.add(ring);
+let vx=0,vz=0,vy=0,stars=0,coins=0,lives=3,hasKey=false,started=false,paused=false,won=false,elapsed=0,lastSafe=new THREE.Vector3(0,.58,6);
+const keys={};let touchDir={x:0,z:0};let history=[];let historyTimer=0;
+function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,1700)}
+function updateHud(){document.querySelector('#stars').textContent=stars;document.querySelector('#coins').textContent=coins;document.querySelector('#lives').textContent=lives;document.querySelector('#status').textContent=`Étoiles : ${stars}/3 · Clé : ${hasKey?'oui':'non'}`}
+function reset(){player.position.set(0,.58,6);vx=vz=vy=0;stars=coins=0;lives=3;hasKey=false;won=false;elapsed=0;collectibles.forEach(c=>{c.mesh.visible=true});updateHud();document.querySelector('#overlay').style.display='none';started=true;paused=false;toast('Trouve les 3 étoiles et la clé !')}
+document.querySelector('#start').onclick=reset;document.querySelector('#restart').onclick=reset;
+document.querySelector('#hint').onclick=()=>toast(stars<3?'Les étoiles brillent au-dessus du chemin.':'La clé est près du portail !');
+document.querySelector('#undo').onclick=()=>{if(history.length){let p=history.pop();player.position.copy(p);vx=vz=vy=0;toast('Dernière position restaurée')}else toast('Aucun mouvement à annuler')};
+document.querySelectorAll('[data-dir]').forEach(b=>{const d=b.dataset.dir;const set=v=>{if(d==='up')touchDir.z=v;if(d==='down')touchDir.z=-v;if(d==='left')touchDir.x=-v;if(d==='right')touchDir.x=v};b.addEventListener('pointerdown',e=>{e.preventDefault();set(1)});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>set(0)))});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='r')reset();if(e.key==='Escape')paused=!paused});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function onTile(x,z){return tileMap.has(`${Math.round(x)},${Math.round(z)}`)}
+function fallReset(){lives--;updateHud();if(lives<=0){document.querySelector('#overlay').style.display='flex';document.querySelector('.panel h1').textContent='FIN DE PARTIE';document.querySelector('.panel p').innerHTML='Tu as utilisé tes trois vies. Réessaie et trouve le portail !';document.querySelector('#start').textContent='RECOMMENCER';started=false}else{player.position.copy(lastSafe);vx=vz=vy=0;toast('Oups ! Retour au dernier point sûr.')}}
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.035);if(started&&!paused&&!won){elapsed+=dt;let mm=String(Math.floor(elapsed/60)).padStart(2,'0'),ss=String(Math.floor(elapsed%60)).padStart(2,'0');document.querySelector('#timer').textContent=mm+':'+ss;
+let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchDir.x;let iz=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+touchDir.z;let len=Math.hypot(ix,iz);if(len>1){ix/=len;iz/=len}if(len>.1){historyTimer+=dt;if(historyTimer>.45){history.push(player.position.clone());if(history.length>24)history.shift();historyTimer=0}}else{historyTimer=0}
+vx+=(ix*8-vx*2.4)*dt;vz+=(iz*8-vz*2.4)*dt;player.position.x+=vx*dt;player.position.z-=vz*dt;player.rotation.z-=vx*dt*1.7;player.rotation.x+=vz*dt*1.7;
+let grounded=onTile(player.position.x,player.position.z);if(grounded){player.position.y=.58;vy=0;lastSafe.copy(player.position)}else{vy-=17*dt;player.position.y+=vy*dt;if(player.position.y< -3)fallReset()}
+if(player.position.y<1){for(const c of collectibles){if(c.mesh.visible&&Math.hypot(player.position.x-c.x,player.position.z-c.z)<.62){c.mesh.visible=false;if(c.type==='star'){stars++;coins+=10;toast('⭐ Étoile récupérée !')}else{hasKey=true;toast('🗝 Clé trouvée !')}updateHud()}}
+if(Math.hypot(player.position.x-1,player.position.z+4)<.6){fallReset()}
+if(Math.hypot(player.position.x,player.position.z+9)<1.05){if(stars===3&&hasKey){won=true;toast('Portail ouvert ! Niveau terminé.');setTimeout(()=>{document.querySelector('#overlay').style.display='flex';document.querySelector('.panel h1').textContent='NIVEAU TERMINÉ !';document.querySelector('.panel p').innerHTML='Bravo ! Tu as résolu le premier défi de MIND SHIFT 3D.';document.querySelector('#start').textContent='REJOUER'},900)}else toast('Il te faut 3 étoiles et la clé !')}}
+}
+for(const c of collectibles)if(c.mesh.visible){c.mesh.rotation.y+=dt*1.5;c.mesh.position.y=.8+Math.sin(performance.now()*.002+c.x)*.12}
+portal.rotation.z+=dt*.45;portalCore.material.opacity=.55+Math.sin(performance.now()*.003)*.15;
+spikeGroup.rotation.y+=dt*1.2;
+camera.position.lerp(new THREE.Vector3(player.position.x+7,player.position.y+8,player.position.z+11),.055);camera.lookAt(player.position.x,player.position.y,player.position.z-1.8);
+renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
